@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ビリヤードゲーム CPU対戦版</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 980px;
+    }
+
+    .panel {
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .title p {
+      margin: 6px 0 0;
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button, select {
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #e5e7eb;
+      padding: 0 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover, select:hover {
+      background: #273449;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(110px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .stat .label {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .stat .value {
+      margin-top: 4px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .value.player { color: #93c5fd; }
+    .value.cpu { color: #fca5a5; }
+
+    canvas {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: block;
+      background: #0d5b35;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .message {
+      margin-top: 14px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px 14px;
+      line-height: 1.6;
+      color: #dbe4ef;
+      min-height: 78px;
+    }
+
+    .tips {
+      margin-top: 10px;
+      color: #94a3b8;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    @media (max-width: 900px) {
+      .stats {
+        grid-template-columns: repeat(3, minmax(110px, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .stats {
+        grid-template-columns: repeat(2, minmax(110px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <div class="topbar">
+        <div class="title">
+          <h1>🎱 ビリヤードゲーム CPU対戦版</h1>
+          <p>
+            白球の近くからドラッグして離すとショットします。<br>
+            ソロプレイとCPU対戦を切り替えて遊べます。
+          </p>
+        </div>
+        <div class="controls">
+          <select id="mode">
+            <option value="soloClear">ソロ：全消し</option>
+            <option value="soloNine">ソロ：9ボール風</option>
+            <option value="cpuBattle">CPU対戦</option>
+          </select>
+          <button id="resetBtn">リセット</button>
+          <button id="helpBtn">遊び方</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="label">モード</div>
+          <div class="value" id="modeLabel">ソロ：全消し</div>
+        </div>
+        <div class="stat">
+          <div class="label">残りボール</div>
+          <div class="value" id="remain">15</div>
+        </div>
+        <div class="stat">
+          <div class="label">ショット数</div>
+          <div class="value" id="shots">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">状態</div>
+          <div class="value" id="state">狙い中</div>
+        </div>
+        <div class="stat">
+          <div class="label">プレイヤー得点</div>
+          <div class="value player" id="playerScore">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">CPU得点</div>
+          <div class="value cpu" id="cpuScore">0</div>
+        </div>
+      </div>
+
+      <canvas id="game" width="960" height="540"></canvas>
+
+      <div class="message" id="message">
+        目的：白球を打ってボールをポケットへ入れてください。
+      </div>
+
+      <div class="tips">
+        ・ソロ：全消し → すべての的球を落とせばクリア<br>
+        ・ソロ：9ボール風 → いちばん小さい番号の球に先に当てて、9番を落とすとクリア<br>
+        ・CPU対戦 → 入れた球数が得点。入れたら続投、外したら交代。最後に得点が多い方が勝ち
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const modeEl = document.getElementById("mode");
+    const resetBtn = document.getElementById("resetBtn");
+    const helpBtn = document.getElementById("helpBtn");
+
+    const modeLabelEl = document.getElementById("modeLabel");
+    const remainEl = document.getElementById("remain");
+    const shotsEl = document.getElementById("shots");
+    const stateEl = document.getElementById("state");
+    const playerScoreEl = document.getElementById("playerScore");
+    const cpuScoreEl = document.getElementById("cpuScore");
+    const messageEl = document.getElementById("message");
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const table = {
+      x: 60,
+      y: 45,
+      w: 840,
+      h: 450,
+      cushion: 22,
+      pocketR: 24,
+      ballR: 11
+    };
+
+    const pockets = [
+      { x: table.x, y: table.y },
+      { x: table.x + table.w / 2, y: table.y - 2 },
+      { x: table.x + table.w, y: table.y },
+      { x: table.x, y: table.y + table.h },
+      { x: table.x + table.w / 2, y: table.y + table.h + 2 },
+      { x: table.x + table.w, y: table.y + table.h }
+    ];
+
+    const POCKET_CAPTURE_R = table.pocketR + table.ballR * 0.95;
+    const POCKET_PULL_R = table.pocketR + 30;
+
+    let gameMode = "soloClear";
+    let balls = [];
+    let cueBall = null;
+
+    let dragging = false;
+    let aimPoint = null;
+
+    let shotCount = 0;
+    let gameOver = false;
+
+    let firstContact = null;
+    let requiredFirstHit = null;
+    let pendingScratch = false;
+    let pocketedThisTurn = [];
+    let turnInProgress = false;
+
+    let currentTurn = "player";
+    let cpuThinking = false;
+    let scores = {
+      player: 0,
+      cpu: 0
+    };
+
+    function isCpuBattle() {
+      return gameMode === "cpuBattle";
+    }
+
+    function isSoloNine() {
+      return gameMode === "soloNine";
+    }
+
+    function setMessage(text) {
+      messageEl.textContent = text;
+    }
+
+    function createBall(x, y, num, color, isCue = false) {
+      return {
+        x, y,
+        vx: 0, vy: 0,
+        r: table.ballR,
+        num,
+        color,
+        isCue,
+        pocketed: false
+      };
+    }
+
+    function getBallColor(n) {
+      const map = {
+        1: "#facc15",
+        2: "#2563eb",
+        3: "#dc2626",
+        4: "#7c3aed",
+        5: "#ea580c",
+        6: "#0d9488",
+        7: "#7c2d12",
+        8: "#111827",
+        9: "#facc15",
+        10: "#2563eb",
+        11: "#dc2626",
+        12: "#7c3aed",
+        13: "#ea580c",
+        14: "#0d9488",
+        15: "#7c2d12"
+      };
+      return map[n] || "#94a3b8";
+    }
+
+    function getTargetCount() {
+      if (gameMode === "soloClear") return 15;
+      if (gameMode === "soloNine") return 9;
+      return 9;
+    }
+
+    function activeTargetBalls() {
+      return balls.filter(b => !b.isCue && !b.pocketed);
+    }
+
+    function lowestActiveNumber() {
+      const nums = activeTargetBalls().map(b => b.num);
+      return nums.length ? Math.min(...nums) : null;
+    }
+
+    function allStopped() {
+      return balls.every(b =>
+        b.pocketed || (Math.abs(b.vx) < 0.03 && Math.abs(b.vy) < 0.03)
+      );
+    }
+
+    function updateUI() {
+      const modeName = {
+        soloClear: "ソロ：全消し",
+        soloNine: "ソロ：9ボール風",
+        cpuBattle: "CPU対戦"
+      };
+
+      modeLabelEl.textContent = modeName[gameMode];
+      remainEl.textContent = activeTargetBalls().length;
+      shotsEl.textContent = shotCount;
+      playerScoreEl.textContent = scores.player;
+      cpuScoreEl.textContent = scores.cpu;
+
+      if (gameOver) {
+        stateEl.textContent = "終了";
+      } else if (!allStopped()) {
+        stateEl.textContent = "移動中";
+      } else if (isCpuBattle()) {
+        stateEl.textContent = currentTurn === "player" ? "あなたの番" : "CPUの番";
+      } else {
+        stateEl.textContent = "狙い中";
+      }
+    }
+
+    function rackPositions(count) {
+      const positions = [];
+      const baseX = table.x + table.w * 0.72;
+      const baseY = table.y + table.h / 2;
+      const gap = table.ballR * 2 + 1.2;
+
+      let placed = 0;
+      let row = 1;
+
+      while (placed < count) {
+        const x = baseX + (row - 1) * gap * 0.88;
+        const yStart = baseY - ((row - 1) * gap) / 2;
+
+        for (let i = 0; i < row && placed < count; i++) {
+          positions.push({ x, y: yStart + i * gap });
+          placed++;
+        }
+        row++;
+      }
+
+      return positions;
+    }
+
+    function initGame() {
+      balls = [];
+      shotCount = 0;
+      gameOver = false;
+      firstContact = null;
+      requiredFirstHit = null;
+      pendingScratch = false;
+      pocketedThisTurn = [];
+      turnInProgress = false;
+      dragging = false;
+      aimPoint = null;
+      cpuThinking = false;
+      currentTurn = "player";
+      scores = { player: 0, cpu: 0 };
+
+      cueBall = createBall(
+        table.x + table.w * 0.24,
+        table.y + table.h / 2,
+        0,
+        "#ffffff",
+        true
+      );
+      balls.push(cueBall);
+
+      const count = getTargetCount();
+      const positions = rackPositions(count);
+
+      for (let i = 1; i <= count; i++) {
+        const p = positions[i - 1];
+        balls.push(createBall(p.x, p.y, i, getBallColor(i)));
+      }
+
+      if (gameMode === "soloNine") {
+        setMessage("9ボール風モードです。毎回、最小番号の球に先に当ててから進めてください。9番を落とせばクリアです。");
+      } else if (gameMode === "cpuBattle") {
+        setMessage("CPU対戦モードです。あなたの先攻です。球を入れると続投、外すとCPUへ交代します。");
+      } else {
+        setMessage("全消しモードです。すべての的球をポケットに入れるとクリアです。");
+      }
+
+      updateUI();
+      draw();
+    }
+
+    function clampCueBall() {
+      const left = table.x + table.cushion + cueBall.r;
+      const right = table.x + table.w - table.cushion - cueBall.r;
+      const top = table.y + table.cushion + cueBall.r;
+      const bottom = table.y + table.h - table.cushion - cueBall.r;
+
+      cueBall.x = Math.max(left, Math.min(right, cueBall.x));
+      cueBall.y = Math.max(top, Math.min(bottom, cueBall.y));
+    }
+
+    function isNearPocketMouth(ball, side) {
+      const left = table.x;
+      const right = table.x + table.w;
+      const mid = table.x + table.w / 2;
+      const top = table.y;
+      const bottom = table.y + table.h;
+
+      const wide = 38;
+      const narrow = 28;
+
+      if (side === "top") {
+        return Math.abs(ball.y - top) < narrow &&
+          (
+            Math.abs(ball.x - left) < wide ||
+            Math.abs(ball.x - mid) < wide ||
+            Math.abs(ball.x - right) < wide
+          );
+      }
+
+      if (side === "bottom") {
+        return Math.abs(ball.y - bottom) < narrow &&
+          (
+            Math.abs(ball.x - left) < wide ||
+            Math.abs(ball.x - mid) < wide ||
+            Math.abs(ball.x - right) < wide
+          );
+      }
+
+      if (side === "left") {
+        return Math.abs(ball.x - left) < narrow &&
+          (
+            Math.abs(ball.y - top) < wide ||
+            Math.abs(ball.y - bottom) < wide
+          );
+      }
+
+      if (side === "right") {
+        return Math.abs(ball.x - right) < narrow &&
+          (
+            Math.abs(ball.y - top) < wide ||
+            Math.abs(ball.y - bottom) < wide
+          );
+      }
+
+      return false;
+    }
+
+    function applyPocketGravity(ball) {
+      for (const p of pockets) {
+        const dx = p.x - ball.x;
+        const dy = p.y - ball.y;
+        const d = Math.hypot(dx, dy);
+
+        if (d < POCKET_PULL_R) {
+          const force = ((POCKET_PULL_R - d) / POCKET_PULL_R) * 0.24;
+          ball.vx += (dx / Math.max(d, 0.001)) * force;
+          ball.vy += (dy / Math.max(d, 0.001)) * force;
+        }
+      }
+    }
+
+    function resolveWall(ball) {
+      const left = table.x + table.cushion + ball.r;
+      const right = table.x + table.w - table.cushion - ball.r;
+      const top = table.y + table.cushion + ball.r;
+      const bottom = table.y + table.h - table.cushion - ball.r;
+
+      if (ball.x < left) {
+        if (!isNearPocketMouth(ball, "left")) {
+          ball.x = left;
+          ball.vx *= -0.98;
+        }
+      }
+
+      if (ball.x > right) {
+        if (!isNearPocketMouth(ball, "right")) {
+          ball.x = right;
+          ball.vx *= -0.98;
+        }
+      }
+
+      if (ball.y < top) {
+        if (!isNearPocketMouth(ball, "top")) {
+          ball.y = top;
+          ball.vy *= -0.98;
+        }
+      }
+
+      if (ball.y > bottom) {
+        if (!isNearPocketMouth(ball, "bottom")) {
+          ball.y = bottom;
+          ball.vy *= -0.98;
+        }
+      }
+    }
+
+    function resolveBallCollision(a, b) {
+      if (a.pocketed || b.pocketed) return;
+
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.r + b.r;
+
+      if (dist === 0 || dist >= minDist) return;
+
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const overlap = minDist - dist;
+
+      a.x -= nx * overlap / 2;
+      a.y -= ny * overlap / 2;
+      b.x += nx * overlap / 2;
+      b.y += ny * overlap / 2;
+
+      const dvx = a.vx - b.vx;
+      const dvy = a.vy - b.vy;
+      const impact = dvx * nx + dvy * ny;
+
+      if (impact > 0) return;
+
+      const impulse = -impact;
+
+      a.vx += nx * impulse * -1;
+      a.vy += ny * impulse * -1;
+      b.vx += nx * impulse;
+      b.vy += ny * impulse;
+
+      if ((a.isCue || b.isCue) && firstContact === null) {
+        const other = a.isCue ? b : a;
+        if (!other.isCue) {
+          firstContact = other.num;
+        }
+      }
+    }
+
+    function checkPocket(ball) {
+      if (ball.pocketed) return;
+
+      for (const p of pockets) {
+        const d = Math.hypot(ball.x - p.x, ball.y - p.y);
+
+        if (d < POCKET_CAPTURE_R) {
+          ball.pocketed = true;
+          ball.x = p.x;
+          ball.y = p.y;
+          ball.vx = 0;
+          ball.vy = 0;
+          pocketedThisTurn.push(ball.num);
+
+          if (ball.isCue) {
+            pendingScratch = true;
+            setMessage("スクラッチ。ボール停止後に白球を戻します。");
+            return;
+          }
+
+          if (isSoloNine() && ball.num === 9) {
+            if (firstContact === requiredFirstHit || requiredFirstHit === 9) {
+              gameOver = true;
+              setMessage("9番が入りました。クリア！");
+            } else {
+              setMessage("9番は入りましたが、先球に先に当たっていないためファウルです。");
+            }
+          }
+
+          return;
+        }
+      }
+    }
+
+    function respotCueBall() {
+      cueBall.pocketed = false;
+      cueBall.x = table.x + table.w * 0.24;
+      cueBall.y = table.y + table.h / 2;
+      cueBall.vx = 0;
+      cueBall.vy = 0;
+
+      for (let i = 0; i < 40; i++) {
+        const overlap = balls.some(b =>
+          b !== cueBall &&
+          !b.pocketed &&
+          Math.hypot(b.x - cueBall.x, b.y - cueBall.y) < b.r + cueBall.r + 1
+        );
+
+        if (!overlap) break;
+
+        cueBall.y += (i % 2 === 0 ? 1 : -1) * 8;
+        clampCueBall();
+      }
+    }
+
+    function switchTurn() {
+      currentTurn = currentTurn === "player" ? "cpu" : "player";
+    }
+
+    function endTurnCheck() {
+      const scoredBalls = pocketedThisTurn.filter(n => n !== 0).length;
+      const scratchHappened = pendingScratch;
+
+      if (pendingScratch) {
+        respotCueBall();
+        pendingScratch = false;
+      }
+
+      if (gameMode === "soloClear") {
+        if (activeTargetBalls().length === 0) {
+          gameOver = true;
+          setMessage(`全てのボールを落としました。${shotCount}ショットでクリアです！`);
+        } else if (scoredBalls > 0) {
+          const nums = pocketedThisTurn.filter(n => n !== 0).join("・");
+          setMessage(`${nums} 番をポケットしました。続けて狙ってください。`);
+        } else if (!gameOver) {
+          setMessage("次のショットをどうぞ。");
+        }
+      }
+
+      else if (gameMode === "soloNine") {
+        if (!gameOver && firstContact !== null && requiredFirstHit !== null && firstContact !== requiredFirstHit) {
+          setMessage(`ファウル。先に ${requiredFirstHit} 番へ当てる必要がありました。`);
+        } else if (!gameOver && activeTargetBalls().length === 0) {
+          gameOver = true;
+          setMessage("すべての的球を落としてクリアです！");
+        } else if (!gameOver && scoredBalls > 0) {
+          const nums = pocketedThisTurn.filter(n => n !== 0).join("・");
+          setMessage(`${nums} 番をポケットしました。`);
+        } else if (!gameOver) {
+          setMessage("次のショットをどうぞ。");
+        }
+      }
+
+      else if (gameMode === "cpuBattle") {
+        scores[currentTurn] += scoredBalls;
+
+        if (activeTargetBalls().length === 0) {
+          gameOver = true;
+
+          if (scores.player > scores.cpu) {
+            setMessage(`ゲーム終了。あなたの勝ちです！ 最終得点 ${scores.player} - ${scores.cpu}`);
+          } else if (scores.cpu > scores.player) {
+            setMessage(`ゲーム終了。CPUの勝ちです。最終得点 ${scores.player} - ${scores.cpu}`);
+          } else {
+            setMessage(`ゲーム終了。引き分けです。最終得点 ${scores.player} - ${scores.cpu}`);
+          }
+        } else if (scratchHappened) {
+          switchTurn();
+          setMessage(currentTurn === "player"
+            ? `スクラッチでターン交代。あなたの番です。現在 ${scores.player} - ${scores.cpu}`
+            : `スクラッチでターン交代。CPUの番です。現在 ${scores.player} - ${scores.cpu}`);
+        } else if (scoredBalls > 0) {
+          const shooter = currentTurn === "player" ? "あなた" : "CPU";
+          setMessage(`${shooter}が ${scoredBalls} 球ポケット。続投です。現在 ${scores.player} - ${scores.cpu}`);
+        } else {
+          switchTurn();
+          setMessage(currentTurn === "player"
+            ? `ノーポケットでターン交代。あなたの番です。現在 ${scores.player} - ${scores.cpu}`
+            : `ノーポケットでターン交代。CPUの番です。現在 ${scores.player} - ${scores.cpu}`);
+        }
+      }
+
+      pocketedThisTurn = [];
+      firstContact = null;
+      requiredFirstHit = null;
+      turnInProgress = false;
+      cpuThinking = false;
+      updateUI();
+    }
+
+    function updatePhysics() {
+      let moving = false;
+
+      for (const b of balls) {
+        if (b.pocketed) continue;
+
+        applyPocketGravity(b);
+
+        b.x += b.vx;
+        b.y += b.vy;
+
+        b.vx *= 0.992;
+        b.vy *= 0.992;
+
+        if (Math.abs(b.vx) < 0.01) b.vx = 0;
+        if (Math.abs(b.vy) < 0.01) b.vy = 0;
+
+        if (b.vx || b.vy) moving = true;
+
+        checkPocket(b);
+        if (b.pocketed) continue;
+
+        resolveWall(b);
+      }
+
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          resolveBallCollision(balls[i], balls[j]);
+        }
+      }
+
+      if (!moving && turnInProgress) {
+        endTurnCheck();
+      }
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawTable() {
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.fillStyle = "#6b3f1f";
+      roundRect(ctx, 20, 14, W - 40, H - 28, 22);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f6c40";
+      roundRect(ctx, table.x, table.y, table.w, table.h, 20);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255,255,255,.22)";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.moveTo(table.x + table.w * 0.25, table.y + table.cushion);
+      ctx.lineTo(table.x + table.w * 0.25, table.y + table.h - table.cushion);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(table.x + table.w * 0.25, table.y + table.h / 2, 42, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (const p of pockets) {
+        ctx.beginPath();
+        ctx.fillStyle = "#0b0b0b";
+        ctx.arc(p.x, p.y, table.pocketR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawBall(ball) {
+      if (ball.pocketed) return;
+
+      ctx.save();
+
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+      ctx.fillStyle = ball.color;
+      ctx.shadowColor = "rgba(0,0,0,.28)";
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(0,0,0,.25)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (!ball.isCue) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r * 0.58, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#111111";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(ball.num), ball.x, ball.y + 0.5);
+      }
+
+      ctx.restore();
+    }
+
+    function drawAimGuide() {
+      if (!dragging || !cueBall || cueBall.pocketed || !allStopped() || gameOver) return;
+      if (isCpuBattle() && currentTurn !== "player") return;
+
+      const dx = cueBall.x - aimPoint.x;
+      const dy = cueBall.y - aimPoint.y;
+      const power = Math.min(130, Math.hypot(dx, dy));
+      const angle = Math.atan2(dy, dx);
+
+      ctx.save();
+
+      ctx.strokeStyle = "rgba(255,255,255,.92)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.moveTo(cueBall.x, cueBall.y);
+      ctx.lineTo(
+        cueBall.x + Math.cos(angle) * 140,
+        cueBall.y + Math.sin(angle) * 140
+      );
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(255,255,255,.45)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(
+        cueBall.x - Math.cos(angle) * (22 + power * 0.15),
+        cueBall.y - Math.sin(angle) * (22 + power * 0.15)
+      );
+      ctx.lineTo(
+        cueBall.x - Math.cos(angle) * (115 + power * 0.22),
+        cueBall.y - Math.sin(angle) * (115 + power * 0.22)
+      );
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawHudText() {
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,.92)";
+      ctx.font = "bold 16px sans-serif";
+
+      if (gameMode === "soloNine" && !gameOver) {
+        const low = lowestActiveNumber();
+        if (low !== null) {
+          ctx.fillText(`先に当てる球: ${low}番`, table.x + 18, table.y + 22);
+        }
+      }
+
+      if (gameMode === "cpuBattle" && !gameOver) {
+        const label = currentTurn === "player" ? "TURN: PLAYER" : "TURN: CPU";
+        ctx.fillText(label, table.x + 18, table.y + 22);
+      }
+
+      ctx.restore();
+    }
+
+    function draw() {
+      drawTable();
+      for (const b of balls) drawBall(b);
+      drawAimGuide();
+      drawHudText();
+    }
+
+    function distancePointToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      if (dx === 0 && dy === 0) return Math.hypot(px - x1, py - y1);
+
+      let t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
+      t = Math.max(0, Math.min(1, t));
+
+      const nx = x1 + t * dx;
+      const ny = y1 + t * dy;
+      return Math.hypot(px - nx, py - ny);
+    }
+
+    function isPathClear(x1, y1, x2, y2, ignoreNums = [], margin = table.ballR * 1.9) {
+      for (const b of balls) {
+        if (b.pocketed) continue;
+        if (ignoreNums.includes(b.num)) continue;
+
+        const d = distancePointToSegment(b.x, b.y, x1, y1, x2, y2);
+        const onPathRange =
+          Math.min(x1, x2) - margin <= b.x && b.x <= Math.max(x1, x2) + margin &&
+          Math.min(y1, y2) - margin <= b.y && b.y <= Math.max(y1, y2) + margin;
+
+        if (onPathRange && d < margin) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function chooseCpuShot() {
+      const targets = activeTargetBalls();
+      if (!targets.length) return null;
+
+      let best = null;
+
+      for (const target of targets) {
+        for (const pocket of pockets) {
+          const vx = target.x - pocket.x;
+          const vy = target.y - pocket.y;
+          const vd = Math.hypot(vx, vy);
+          if (vd < 1) continue;
+
+          const ux = vx / vd;
+          const uy = vy / vd;
+
+          const ghostX = target.x + ux * (table.ballR * 2.05);
+          const ghostY = target.y + uy * (table.ballR * 2.05);
+
+          const left = table.x + table.cushion + table.ballR;
+          const right = table.x + table.w - table.cushion - table.ballR;
+          const top = table.y + table.cushion + table.ballR;
+          const bottom = table.y + table.h - table.cushion - table.ballR;
+
+          if (ghostX < left || ghostX > right || ghostY < top || ghostY > bottom) {
+            continue;
+          }
+
+          const clearCuePath = isPathClear(
+            cueBall.x, cueBall.y, ghostX, ghostY,
+            [0, target.num],
+            table.ballR * 1.7
+          );
+
+          const clearPocketPath = isPathClear(
+            target.x, target.y, pocket.x, pocket.y,
+            [0, target.num],
+            table.ballR * 1.5
+          );
+
+          if (!clearCuePath || !clearPocketPath) continue;
+
+          const cueDist = Math.hypot(ghostX - cueBall.x, ghostY - cueBall.y);
+          const pocketDist = Math.hypot(target.x - pocket.x, target.y - pocket.y);
+          const score = cueDist + pocketDist * 0.7;
+
+          if (!best || score < best.score) {
+            best = {
+              target,
+              pocket,
+              ghostX,
+              ghostY,
+              score,
+              planned: true
+            };
+          }
+        }
+      }
+
+      if (best) return best;
+
+      let fallback = targets[0];
+      let minD = Infinity;
+      for (const t of targets) {
+        const d = Math.hypot(t.x - cueBall.x, t.y - cueBall.y);
+        if (d < minD) {
+          minD = d;
+          fallback = t;
+        }
+      }
+
+      return {
+        target: fallback,
+        planned: false
+      };
+    }
+
+    function cpuShoot() {
+      if (!isCpuBattle()) return;
+      if (gameOver) return;
+      if (currentTurn !== "cpu") return;
+      if (!allStopped()) return;
+      if (turnInProgress) return;
+
+      const shot = chooseCpuShot();
+      if (!shot) return;
+
+      firstContact = null;
+      requiredFirstHit = null;
+      pocketedThisTurn = [];
+      turnInProgress = true;
+      shotCount++;
+
+      let angle;
+      let speed;
+
+      if (shot.planned) {
+        angle = Math.atan2(shot.ghostY - cueBall.y, shot.ghostX - cueBall.x);
+        angle += (Math.random() - 0.5) * 0.08;
+        const dist = Math.hypot(shot.ghostX - cueBall.x, shot.ghostY - cueBall.y);
+        speed = Math.max(4.8, Math.min(10.5, 3.7 + dist * 0.03));
+      } else {
+        angle = Math.atan2(shot.target.y - cueBall.y, shot.target.x - cueBall.x);
+        angle += (Math.random() - 0.5) * 0.22;
+        const dist = Math.hypot(shot.target.x - cueBall.x, shot.target.y - cueBall.y);
+        speed = Math.max(4.5, Math.min(9.2, 3.5 + dist * 0.025));
+      }
+
+      cueBall.vx = Math.cos(angle) * speed;
+      cueBall.vy = Math.sin(angle) * speed;
+
+      setMessage("CPUがショットしました…");
+      updateUI();
+    }
+
+    function maybeStartCpuTurn() {
+      if (!isCpuBattle()) return;
+      if (gameOver) return;
+      if (currentTurn !== "cpu") return;
+      if (!allStopped()) return;
+      if (turnInProgress) return;
+      if (cpuThinking) return;
+
+      cpuThinking = true;
+      setMessage("CPUが狙っています…");
+      updateUI();
+
+      setTimeout(() => {
+        cpuShoot();
+      }, 700);
+    }
+
+    function loop() {
+      updatePhysics();
+      draw();
+      updateUI();
+      maybeStartCpuTurn();
+      requestAnimationFrame(loop);
+    }
+
+    function getPointer(e) {
+      const rect = canvas.getBoundingClientRect();
+      const point = e.touches ? e.touches[0] : e;
+
+      return {
+        x: (point.clientX - rect.left) * (canvas.width / rect.width),
+        y: (point.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function canShoot() {
+      if (gameOver) return false;
+      if (!cueBall || cueBall.pocketed) return false;
+      if (!allStopped()) return false;
+      if (isCpuBattle() && currentTurn !== "player") return false;
+      return true;
+    }
+
+    function pointerStart(e) {
+      if (!canShoot()) return;
+
+      const p = getPointer(e);
+      if (Math.hypot(p.x - cueBall.x, p.y - cueBall.y) <= 30) {
+        dragging = true;
+        aimPoint = p;
+        e.preventDefault();
+      }
+    }
+
+    function pointerMove(e) {
+      if (!dragging) return;
+      aimPoint = getPointer(e);
+      e.preventDefault();
+    }
+
+    function pointerEnd(e) {
+      if (!dragging) return;
+
+      dragging = false;
+
+      const p = aimPoint || getPointer(e);
+      const dx = cueBall.x - p.x;
+      const dy = cueBall.y - p.y;
+      const power = Math.min(130, Math.hypot(dx, dy));
+
+      if (power > 6) {
+        const scale = 0.12;
+        cueBall.vx = dx * scale;
+        cueBall.vy = dy * scale;
+
+        shotCount++;
+        firstContact = null;
+        requiredFirstHit = isSoloNine() ? lowestActiveNumber() : null;
+        pocketedThisTurn = [];
+        turnInProgress = true;
+
+        if (isCpuBattle()) {
+          setMessage("あなたがショットしました。");
+        } else {
+          setMessage("ショットしました。ボールが止まるまで待ってください。");
+        }
+
+        updateUI();
+      }
+
+      aimPoint = null;
+    }
+
+    canvas.addEventListener("mousedown", pointerStart);
+    canvas.addEventListener("mousemove", pointerMove);
+    window.addEventListener("mouseup", pointerEnd);
+
+    canvas.addEventListener("touchstart", pointerStart, { passive: false });
+    canvas.addEventListener("touchmove", pointerMove, { passive: false });
+    window.addEventListener("touchend", pointerEnd, { passive: false });
+
+    modeEl.addEventListener("change", () => {
+      gameMode = modeEl.value;
+      initGame();
+    });
+
+    resetBtn.addEventListener("click", initGame);
+
+    helpBtn.addEventListener("click", () => {
+      if (gameMode === "soloNine") {
+        setMessage("白球の近くからドラッグして離すとショットします。9ボール風では、毎回いちばん小さい番号の球に先に当てる必要があります。");
+      } else if (gameMode === "cpuBattle") {
+        setMessage("CPU対戦では、入れた球数が得点です。球を入れると続投、外すと交代します。最後に得点が多い方の勝ちです。");
+      } else {
+        setMessage("白球の近くからドラッグして離すとショットします。すべての的球をポケットに入れればクリアです。");
+      }
+    });
+
+    initGame();
+    loop();
+  </script>
+<a href="../index.html" aria-label="??????" style="position:fixed;z-index:9999;left:14px;top:14px;padding:10px 14px;border:2px solid #171821;border-radius:999px;color:#171821;background:#d9ff43;font:700 13px/1 sans-serif;text-decoration:none;box-shadow:3px 3px #171821">? ????</a></body>
+</html>

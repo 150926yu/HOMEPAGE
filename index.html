@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="ブラウザですぐ遊べるHTMLゲーム作品集">
+  <title>PLAY PORTAL — HTMLゲーム作品集</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="grid" aria-hidden="true"></div>
+  <header class="header">
+    <a class="brand" href="#top"><span>P</span> PLAY PORTAL</a>
+    <nav aria-label="メインメニュー"><a href="#games">ゲーム一覧</a><a href="#about">このサイトについて</a></nav>
+  </header>
+  <main id="top">
+    <section class="hero">
+      <div><p class="eyebrow">STUDENT GAME ARCHIVE</p><h1>今日は、<br><em>どの世界</em>で遊ぶ？</h1><p>これまでに制作したHTMLゲームをひとつのロビーに集めました。インストール不要。気になる作品を選んですぐにプレイできます。</p><a class="cta" href="#games">ゲームを選ぶ <b>→</b></a></div>
+      <div class="controller" aria-hidden="true"><i class="cross"></i><i class="button a"></i><i class="button b"></i></div>
+    </section>
+    <section class="games" id="games">
+      <div class="section-head"><div><small>01 / GAME SELECT</small><h2>ゲームを選ぶ</h2></div><p><strong id="count">4</strong> タイトル</p></div>
+      <div class="toolbar"><div class="filters" aria-label="ジャンルで絞り込み"><button class="active" data-filter="all">すべて</button><button data-filter="action">アクション</button><button data-filter="casual">カジュアル</button></div><label class="search">⌕ <span class="sr-only">ゲーム名を検索</span><input id="search" type="search" placeholder="ゲーム名を検索"></label></div>
+      <div class="cards" id="cards">
+        <article class="card" data-category="casual" data-title="ビリヤードゲーム"><a href="games/Assignment1.html"><div class="art violet">●<span>001</span></div><div class="copy"><small>CASUAL</small><h3>ビリヤードゲーム</h3><p>角度と力を狙ってショット。CPUと対戦できるテーブルゲーム。</p><b>プレイする →</b></div></a></article>
+        <article class="card" data-category="action" data-title="NOVA STRIKE ノヴァストライク"><a href="games/Assignment2.html"><div class="art coral">✦<span>002</span></div><div class="copy"><small>SHOOTING</small><h3>NOVA STRIKE</h3><p>銀河を舞台に敵をかわして進む、縦スクロールシューティング。</p><b>プレイする →</b></div></a></article>
+        <article class="card" data-category="casual" data-title="BLOCKHAVEN ブロックヘイヴン"><a href="games/Assignment3.html"><div class="art teal">◆<span>003</span></div><div class="copy"><small>BUILDER</small><h3>BLOCKHAVEN</h3><p>ブロックを置いたり壊したりして、空に浮かぶ島を育てよう。</p><b>プレイする →</b></div></a></article>
+        <article class="card" data-category="action" data-title="Sky Puck Arena スカイパックアリーナ"><a href="games/Assignment4.html"><div class="art pink">◎<span>004</span></div><div class="copy"><small>ACTION</small><h3>Sky Puck Arena</h3><p>CPUと対戦できる、浮遊遺跡を舞台にした爽快ホッケー。</p><b>プレイする →</b></div></a></article>
+      </div><p class="empty" id="empty" hidden>条件に合うゲームがありません。</p>
+    </section>
+    <section class="about" id="about"><div><small>02 / ABOUT</small><h2>遊びながら、<br>つくる力を育てる。</h2></div><div><p>ゲームセンターの高揚感、カード型ポートフォリオの見やすさ、ガラス風パネルの奥行きを組み合わせた作品ロビーです。</p><dl><div><dt>DESIGN 01</dt><dd>ネオンと大胆な色によるゲームセンター感</dd></div><div><dt>DESIGN 02</dt><dd>作品を比較しやすいカード型レイアウト</dd></div><div><dt>DESIGN 03</dt><dd>半透明パネルと背景グリッドの奥行き</dd></div></dl></div></section>
+  </main>
+  <footer><a class="brand" href="#top"><span>P</span> PLAY PORTAL</a><p>HTML GAME COLLECTION</p></footer>
+  <script src="assets/lobby.js"></script>
+</body></html>
